@@ -8,8 +8,7 @@ metadata:
   labels:
     blueprints.goauthentik.io/description: >-
       LDS teachers/staff identity: GitHub + Google sources (email_link),
-      internal user type on source enrollment, github_id claim, intranet OIDC client,
-      campus (Moodle) OIDC client for teachers.
+      internal user type on source enrollment, github_id claim, intranet OIDC client.
 entries:
   # --- Social login sources (Flow 1: email_link auto-links on verified email) ---
   - model: authentik_sources_oauth.oauthsource
@@ -102,75 +101,3 @@ entries:
     attrs:
       name: LDS Intranet
       provider: !KeyOf provider-intranet
-
-  # --- Campus (Moodle) as OIDC client: teacher single sign-on from ismos.xyz (ENG-814) ---
-  # Moodle needs a first and a last name, or it sends a new user to "Edit profile" instead of the course.
-  # The stock profile scope only sends the full name, so this one splits it and never sends an empty family_name.
-  - model: authentik_providers_oauth2.scopemapping
-    id: mapping-moodle-profile
-    identifiers:
-      name: lds-moodle-profile
-    attrs:
-      scope_name: profile
-      description: Profile with given_name and family_name split from the name (Moodle needs both)
-      expression: |
-        name = (request.user.name or "").strip() or request.user.username
-        first, _, last = name.partition(" ")
-        return {
-            "name": name,
-            "given_name": first,
-            "family_name": last.strip() or first,
-            "preferred_username": request.user.username,
-            "nickname": request.user.username,
-        }
-
-  - model: authentik_providers_oauth2.oauth2provider
-    id: provider-moodle
-    identifiers:
-      name: lds-moodle-oidc
-    attrs:
-      client_type: confidential
-      client_id: !Env MOODLE_OIDC_CLIENT_ID
-      client_secret: !Env MOODLE_OIDC_CLIENT_SECRET
-      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
-      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
-      sub_mode: hashed_user_id
-      grant_types:
-        - authorization_code
-        - refresh_token
-      redirect_uris:
-        - matching_mode: strict
-          url: !Env MOODLE_OIDC_REDIRECT_URI
-      property_mappings:
-        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
-        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
-        - !KeyOf mapping-moodle-profile
-
-  # Only teachers may sign in to the campus through Authentik: the website adds each teacher to this group when
-  # they register. Everyone else gets "access denied" and keeps the campus's own login.
-  - model: authentik_core.group
-    id: group-teachers
-    identifiers:
-      name: lds-teachers
-    attrs:
-      is_superuser: false
-
-  - model: authentik_core.application
-    id: app-moodle
-    identifiers:
-      slug: moodle-campus
-    attrs:
-      name: Campus (Moodle)
-      provider: !KeyOf provider-moodle
-      policy_engine_mode: any
-
-  - model: authentik_policies.policybinding
-    identifiers:
-      target: !KeyOf app-moodle
-      group: !KeyOf group-teachers
-    attrs:
-      order: 0
-      enabled: true
-      negate: false
-      timeout: 30

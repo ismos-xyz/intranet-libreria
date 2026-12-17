@@ -38,11 +38,10 @@ wizard) and the worker applies `lds-identity`, which configures:
   external, which locks new users out of the user UI).
 - `github_id` scope mapping (Flow 3 claim) and the `lds-intranet` OIDC provider +
   application (grant types explicit, `sub_mode: hashed_user_id`) ready for ENG-328.
-- The campus (Moodle) OIDC client for teacher single sign-on (ENG-814): provider
-  `lds-moodle-oidc` + application `moodle-campus`, with a `profile` mapping that sends
-  `given_name` and `family_name` (Moodle needs both, or it sends a new user to *Edit
-  profile*). Only members of the **`lds-teachers`** group may use it; everyone else gets
-  *Permission denied* and keeps the campus's own login. See *Campus single sign-on* below.
+
+The campus (Moodle) client for teacher single sign-on (ENG-814) lives in its own blueprint,
+`blueprints/lds-moodle.yaml`, so it only adds objects and never touches the intranet's. See
+*Campus single sign-on* below.
 
 ## Verify
 
@@ -60,6 +59,18 @@ Login screen shows GitHub + Google buttons; `email/username + password` keeps wo
 
 Teachers sign in once on ismos.xyz and reach the campus with no second login, through the
 Moodle plugin [`local_oauth2_sso`](https://github.com/ismos-xyz/moodle-local_oauth2_sso).
+`blueprints/lds-moodle.yaml` creates:
+
+- provider `lds-moodle-oidc` + application `moodle-campus` (grant types explicit,
+  `sub_mode: hashed_user_id`), with a `profile` mapping that sends `given_name` and
+  `family_name` (Moodle needs both, or it sends a new user to *Edit profile*);
+- group **`lds-teachers`** and a binding so that only its members may use the application.
+  Everyone else gets *Permission denied* and keeps the campus's own login.
+
+There is no staging Authentik: the staging campus (Lorien) signs in here too. Set
+`MOODLE_OIDC_STAGING_REDIRECT_URI` to add its callback to the same client; leave it unset
+(or comment it out) and the next apply removes it. A changed `.env` needs
+`docker compose up -d` so the worker sees it, then *Apply* on the blueprint.
 
 - **Who may use it:** members of `lds-teachers`. The website adds each teacher when they
   register: `POST /api/v3/core/groups/<group pk>/add_user/` with `{"pk": <user pk>}`
@@ -70,6 +81,16 @@ Moodle plugin [`local_oauth2_sso`](https://github.com/ismos-xyz/moodle-local_oau
   and secret from `.env`, *Show on login page: login page only*, *Require email
   verification* off. Then, in the plugin settings, choose that service and keep *Hide the
   button on the login page* on. Moodle matches existing accounts by email.
+- **Verify:**
+  ```bash
+  curl -s -H "$H" "$B/managed/blueprints/?search=lds-moodle" | jq '.results[0].status'   # "successful"
+  curl -s -H "$H" "$B/providers/oauth2/?name=lds-moodle-oidc" | jq '.results[0].redirect_uris'
+  ```
+- **Undo** (nothing of the intranet changes): move `blueprints/lds-moodle.yaml` out of the
+  folder first, or the worker creates everything again; then delete, in this order, the
+  blueprint instance `lds-moodle` (*Customization > Blueprints*), the application
+  `moodle-campus` (its group binding goes with it), the provider `lds-moodle-oidc`, the
+  property mapping `lds-moodle-profile` and the group `lds-teachers` (its members are lost).
 
 ## Operations
 
