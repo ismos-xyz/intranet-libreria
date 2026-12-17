@@ -64,7 +64,7 @@ Moodle plugin [`local_oauth2_sso`](https://github.com/ismos-xyz/moodle-local_oau
 - provider `lds-moodle-oidc` + application `moodle-campus` (grant types explicit,
   `sub_mode: hashed_user_id`), with a `profile` mapping that sends `given_name` and
   `family_name` (Moodle needs both, or it sends a new user to *Edit profile*);
-- group **`lds-teachers`** and a binding so that only its members may use the application.
+- group **`ismos-teachers`** and a binding so that only its members may use the application.
   Everyone else gets *Permission denied* and keeps the campus's own login.
 
 There is no staging Authentik: the staging campus (Lorien) signs in here too. Set
@@ -72,15 +72,19 @@ There is no staging Authentik: the staging campus (Lorien) signs in here too. Se
 (or comment it out) and the next apply removes it. A changed `.env` needs
 `docker compose up -d` so the worker sees it, then *Apply* on the blueprint.
 
-- **Who may use it:** members of `lds-teachers`. The website adds each teacher when they
+- **Who may use it:** members of `ismos-teachers`. The website adds each teacher when they
   register: `POST /api/v3/core/groups/<group pk>/add_user/` with `{"pk": <user pk>}`
   (an API token whose user can change that group). Add existing teachers by hand in
-  *Directory > Groups > lds-teachers*.
+  *Directory > Groups > ismos-teachers*.
 - **Moodle side** (*Site administration > Server > OAuth 2 services*): a custom service
   named *Authentik*, base URL `https://<host>/application/o/moodle-campus/`, the client ID
   and secret from `.env`, *Show on login page: login page only*, *Require email
   verification* off. Then, in the plugin settings, choose that service and keep *Hide the
   button on the login page* on. Moodle matches existing accounts by email.
+- **Renaming the group** (as done from `lds-teachers`): a blueprint finds the group by name, so changing
+  the name only in the file creates a second group and a second binding, and the old one keeps
+  working. Rename the existing group first (*Directory > Groups*, or `PATCH /api/v3/core/groups/<pk>/`
+  with `{"name": "..."}`), then deploy the file with the new name: members and binding stay.
 - **Verify:**
   ```bash
   curl -s -H "$H" "$B/managed/blueprints/?search=lds-moodle" | jq '.results[0].status'   # "successful"
@@ -90,7 +94,7 @@ There is no staging Authentik: the staging campus (Lorien) signs in here too. Se
   folder first, or the worker creates everything again; then delete, in this order, the
   blueprint instance `lds-moodle` (*Customization > Blueprints*), the application
   `moodle-campus` (its group binding goes with it), the provider `lds-moodle-oidc`, the
-  property mapping `lds-moodle-profile` and the group `lds-teachers` (its members are lost).
+  property mapping `lds-moodle-profile` and the group `ismos-teachers` (its members are lost).
 
 ## Operations
 

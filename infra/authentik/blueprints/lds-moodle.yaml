@@ -7,7 +7,7 @@ metadata:
   name: lds-moodle
   labels:
     blueprints.goauthentik.io/description: >-
-      Campus (Moodle) OIDC client for teachers: profile mapping, lds-teachers group,
+      Campus (Moodle) OIDC client for teachers: profile mapping, ismos-teachers group,
       application restricted to that group.
 entries:
   # Moodle needs a first and a last name, or it sends a new user to "Edit profile" instead of the course.
@@ -66,7 +66,7 @@ entries:
   - model: authentik_core.group
     id: group-teachers
     identifiers:
-      name: lds-teachers
+      name: ismos-teachers
     attrs:
       is_superuser: false
 
