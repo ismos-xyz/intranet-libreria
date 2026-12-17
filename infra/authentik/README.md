@@ -38,6 +38,11 @@ wizard) and the worker applies `lds-identity`, which configures:
   external, which locks new users out of the user UI).
 - `github_id` scope mapping (Flow 3 claim) and the `lds-intranet` OIDC provider +
   application (grant types explicit, `sub_mode: hashed_user_id`) ready for ENG-328.
+- The campus (Moodle) OIDC client for teacher single sign-on (ENG-814): provider
+  `lds-moodle-oidc` + application `moodle-campus`, with a `profile` mapping that sends
+  `given_name` and `family_name` (Moodle needs both, or it sends a new user to *Edit
+  profile*). Only members of the **`lds-teachers`** group may use it; everyone else gets
+  *Permission denied* and keeps the campus's own login. See *Campus single sign-on* below.
 
 ## Verify
 
@@ -50,6 +55,21 @@ curl -s -H "$H" "$B/sources/all/" | jq '[.results[].slug]'                      
 ```
 
 Login screen shows GitHub + Google buttons; `email/username + password` keeps working.
+
+## Campus single sign-on (ENG-814)
+
+Teachers sign in once on ismos.xyz and reach the campus with no second login, through the
+Moodle plugin [`local_oauth2_sso`](https://github.com/ismos-xyz/moodle-local_oauth2_sso).
+
+- **Who may use it:** members of `lds-teachers`. The website adds each teacher when they
+  register: `POST /api/v3/core/groups/<group pk>/add_user/` with `{"pk": <user pk>}`
+  (an API token whose user can change that group). Add existing teachers by hand in
+  *Directory > Groups > lds-teachers*.
+- **Moodle side** (*Site administration > Server > OAuth 2 services*): a custom service
+  named *Authentik*, base URL `https://<host>/application/o/moodle-campus/`, the client ID
+  and secret from `.env`, *Show on login page: login page only*, *Require email
+  verification* off. Then, in the plugin settings, choose that service and keep *Hide the
+  button on the login page* on. Moodle matches existing accounts by email.
 
 ## Operations
 
